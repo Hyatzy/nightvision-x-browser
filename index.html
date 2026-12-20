@@ -107,6 +107,7 @@
           <input id="confidence" type="range" min="0.05" max="0.9" step="0.01" value="0.25">
         </label>
         <button class="button primary" id="detectButton" type="button" disabled>检测原图、Multinex 与 LAM</button>
+        <button class="button" id="detectResetButton" type="button">复位参数</button>
       </div>
       <p class="progress-note" id="detectNote">先运行图像增强，再开始检测。</p>
       <div class="detect-results">
@@ -130,6 +131,7 @@
         </label>
         <button class="button primary" id="analysisLoadButton" type="button">读取实验结果</button>
         <button class="button" id="analysisDownloadButton" type="button">下载当前 JSON</button>
+        <button class="button" id="analysisResetButton" type="button">复位页面</button>
       </div>
       <p class="progress-note" id="analysisNote">正在读取 outputs/metrics.json 的静态副本。</p>
       <div class="analysis-tables">
@@ -155,6 +157,7 @@
         <label class="check-control"><input id="videoWithMx" type="checkbox"> 输出原视频、Multinex、LAM 三列</label>
         <button class="button primary" id="videoRunButton" type="button" disabled>逐帧增强</button>
         <button class="button" id="videoDownloadButton" type="button" disabled>下载 WebM</button>
+        <button class="button" id="videoResetButton" type="button">复位页面</button>
       </div>
       <p class="file-note" id="videoNote">还没有选择视频。</p>
       <p class="progress-note" id="videoProgressNote">选择短视频后开始处理。</p>

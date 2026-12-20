@@ -702,6 +702,53 @@ function resetParameters() {
     : '选择短视频后开始处理。';
 }
 
+function resetDetectionPage() {
+  $('#confidence').value = DEFAULT_PARAMETERS.confidence;
+  updateSliderLabels();
+  for (const id of ['detectOriginalCanvas', 'detectEnhancedCanvas', 'detectLamCanvas']) {
+    const canvas = $(`#${id}`);
+    canvas.width = 1;
+    canvas.height = 1;
+  }
+  $('#detectNote').textContent = state.enhanced
+    ? '检测参数已复位。点击按钮重新比较三路检测结果。'
+    : '先运行图像增强，再开始检测。';
+  $('#detectButton').disabled = !state.enhanced;
+  setProgress('检测参数已复位。');
+}
+
+function resetAnalysisPage() {
+  if (!state.analysisData) {
+    loadAnalysis().catch(showError);
+    return;
+  }
+  $('#analysisTag').value = state.analysisData.officialTag || state.analysisData.tags?.[0] || '';
+  renderAnalysis($('#analysisTag').value);
+  $('#analysisNote').textContent = `${$('#analysisTag').value} · 已恢复正式结果版本。`;
+}
+
+function resetVideoPage() {
+  const video = $('#videoSource');
+  video.pause();
+  video.removeAttribute('src');
+  video.load();
+  if (state.videoInputUrl) URL.revokeObjectURL(state.videoInputUrl);
+  if (state.videoOutputUrl) URL.revokeObjectURL(state.videoOutputUrl);
+  state.videoFile = null;
+  state.videoInputUrl = null;
+  state.videoOutputUrl = null;
+  $('#videoInput').value = '';
+  $('#videoWithMx').checked = false;
+  $('#videoRunButton').disabled = true;
+  $('#videoDownloadButton').disabled = true;
+  $('#videoOutput').removeAttribute('src');
+  $('#videoCanvas').width = 1;
+  $('#videoCanvas').height = 1;
+  $('#videoNote').textContent = '还没有选择视频。';
+  $('#videoProgressNote').textContent = '视频页面已复位。选择短视频后开始处理。';
+  setProgress('视频页面已复位。');
+}
+
 function showError(error) {
   console.error(error);
   setStatus('运行失败', 'error');
@@ -723,8 +770,11 @@ $('#videoDownloadButton').addEventListener('click', () => {
   link.click();
 });
 $('#resetButton').addEventListener('click', resetParameters);
+$('#detectResetButton').addEventListener('click', resetDetectionPage);
 $('#analysisLoadButton').addEventListener('click', () => loadAnalysis().catch(showError));
 $('#analysisDownloadButton').addEventListener('click', downloadAnalysis);
+$('#analysisResetButton').addEventListener('click', resetAnalysisPage);
+$('#videoResetButton').addEventListener('click', resetVideoPage);
 $('#analysisTag').addEventListener('change', () => {
   if (state.analysisData) renderAnalysis($('#analysisTag').value);
 });
