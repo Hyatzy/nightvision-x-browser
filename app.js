@@ -1,7 +1,7 @@
 /**
  * [INPUT]: browser DOM controls, local image files, Multinex and YOLO ONNX models
- * [OUTPUT]: local image enhancement, LAM fusion, and ExDark-class detection
- * [POS]: browser runtime for the static NightVision-X deployment. It keeps image pixels in memory.
+ * [OUTPUT]: four browser pages for enhancement, detection, experiment analysis, and video processing
+ * [POS]: browser runtime for the static NightVision-X deployment. It keeps image and video pixels in memory.
  * [PROTOCOL]: Update this header on change, then check CLAUDE.md
  */
 'use strict';
@@ -17,7 +17,30 @@ const state = {
   width: 0,
   height: 0,
   sessions: new Map(),
+  videoFile: null,
+  videoInputUrl: null,
+  videoOutputUrl: null,
+  analysisData: null,
 };
+
+const DEFAULT_PARAMETERS = Object.freeze({
+  tauL: '0.15',
+  tauH: '0.65',
+  sigma: '15',
+  confidence: '0.25',
+});
+
+const ANALYSIS_FIGURES = [
+  ['fig_lol_methods.png', 'LOL-v1 方法指标'],
+  ['fig_lol_time.png', 'LOL-v1 推理耗时'],
+  ['fig_lol_qualitative.png', 'LOL-v1 定性对比'],
+  ['fig_lol_v2real_methods.png', 'LOL-v2-real 方法指标'],
+  ['fig_ablation.png', 'LAM 消融实验'],
+  ['fig_exdark_ablation.png', 'ExDark 消融实验'],
+  ['fig_exdark_mixed.png', 'ExDark 混合子集'],
+  ['fig_map_ci.png', '检测 mAP 置信区间'],
+  ['fig_exposure.png', '曝光探索'],
+];
 
 const MODEL_URLS = {
   enhance: new URL('models/multinex_dagger_noref.onnx', document.baseURI).href,
@@ -392,6 +415,265 @@ async function runDetection() {
   }
 }
 
+function waitForVideoEvent(video, eventName) {
+  return new Promise((resolve, reject) => {
+    const onEvent = () => { cleanup(); resolve(); };
+    const onError = () => { cleanup(); reject(new Error('视频读取失败')); };
+    const cleanup = () => {
+      video.removeEventListener(eventName, onEvent);
+      video.removeEventListener('error', onError);
+    };
+    video.addEventListener(eventName, onEvent, { once: true });
+    video.addEventListener('error', onError, { once: true });
+  });
+}
+
+function prepareVideoFrame(video, maxSide = 640) {
+  const scale = Math.min(1, maxSide / Math.max(video.videoWidth, video.videoHeight));
+  const width = Math.max(2, Math.floor(video.videoWidth * scale / 2) * 2);
+  const height = Math.max(2, Math.floor(video.videoHeight * scale / 2) * 2);
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const context = canvas.getContext('2d', { willReadFrequently: true });
+  context.drawImage(video, 0, 0, width, height);
+  const pixels = context.getImageData(0, 0, width, height).data;
+  return { rgb: rgbaToRgb(pixels, width, height), width, height };
+}
+
+function composeVideoFrames(frames, width, height) {
+  const columns = frames.length;
+  const size = width * height;
+  const outputWidth = width * columns;
+  const output = new Float32Array(outputWidth * height * 3);
+  for (let channel = 0; channel < 3; channel += 1) {
+    for (let y = 0; y < height; y += 1) {
+      const outRow = channel * outputWidth * height + y * outputWidth;
+      for (let column = 0; column < columns; column += 1) {
+        const sourceRow = channel * size + y * width;
+        output.set(frames[column].subarray(sourceRow, sourceRow + width), outRow + column * width);
+      }
+    }
+  }
+  return { rgb: output, width: outputWidth, height };
+}
+
+function renderVideoRgb(canvas, rgb, width, height) {
+  if (canvas.width !== width) canvas.width = width;
+  if (canvas.height !== height) canvas.height = height;
+  canvas.getContext('2d').putImageData(new ImageData(rgbToRgba(rgb, width, height), width, height), 0, 0);
+}
+
+async function loadVideoFile(file) {
+  if (!file || !file.type.startsWith('video/')) throw new Error('请选择视频文件');
+  if (state.videoInputUrl) URL.revokeObjectURL(state.videoInputUrl);
+  state.videoFile = file;
+  state.videoInputUrl = URL.createObjectURL(file);
+  const video = $('#videoSource');
+  video.src = state.videoInputUrl;
+  video.load();
+  await waitForVideoEvent(video, 'loadedmetadata');
+  if (video.readyState < 2) await waitForVideoEvent(video, 'loadeddata');
+  $('#videoNote').textContent = `${file.name} · ${video.videoWidth} × ${video.videoHeight} · ${video.duration.toFixed(1)} s`;
+  $('#videoProgressNote').textContent = '视频已读取。点击“逐帧增强”开始本地处理。';
+  $('#videoRunButton').disabled = false;
+  $('#videoDownloadButton').disabled = true;
+  if (state.videoOutputUrl) {
+    URL.revokeObjectURL(state.videoOutputUrl);
+    state.videoOutputUrl = null;
+  }
+  $('#videoOutput').removeAttribute('src');
+}
+
+async function seekVideo(video, time) {
+  if (Math.abs(video.currentTime - time) < 0.001) return;
+  const pending = waitForVideoEvent(video, 'seeked');
+  video.currentTime = time;
+  await pending;
+}
+
+async function runVideo() {
+  if (!state.videoFile) throw new Error('请先选择视频');
+  const video = $('#videoSource');
+  if (video.readyState < 2) await waitForVideoEvent(video, 'loadeddata');
+  const withMx = $('#videoWithMx').checked;
+  const fps = Number.isFinite(video.duration) && video.duration > 0 ? 25 : 25;
+  const frameCount = Math.min(300, Math.max(1, Math.ceil(video.duration * fps)));
+  await seekVideo(video, 0);
+  const first = prepareVideoFrame(video);
+  const columns = withMx ? 3 : 2;
+  const canvas = $('#videoCanvas');
+  canvas.width = first.width * columns;
+  canvas.height = first.height;
+  if (!canvas.captureStream || !window.MediaRecorder) throw new Error('当前浏览器不支持视频录制');
+  const stream = canvas.captureStream(fps);
+  const mime = MediaRecorder.isTypeSupported('video/webm;codecs=vp9')
+    ? 'video/webm;codecs=vp9' : 'video/webm';
+  const recorder = new MediaRecorder(stream, { mimeType: mime });
+  const chunks = [];
+  recorder.ondataavailable = (event) => { if (event.data.size) chunks.push(event.data); };
+  const stopped = new Promise((resolve) => { recorder.onstop = resolve; });
+  recorder.start();
+  const started = performance.now();
+  $('#videoRunButton').disabled = true;
+  $('#videoDownloadButton').disabled = true;
+  setStatus('正在本地处理视频', 'busy');
+  try {
+    for (let index = 0; index < frameCount; index += 1) {
+      const time = Math.min(video.duration - 0.001, index / fps);
+      await seekVideo(video, Math.max(0, time));
+      const frame = prepareVideoFrame(video);
+      const enhanced = await inferEnhancement(frame.rgb, frame.width, frame.height);
+      const tauL = Number($('#tauL').value);
+      const tauH = Number($('#tauH').value);
+      const sigma = Number($('#sigma').value);
+      const fused = lamFuse(frame.rgb, enhanced, frame.width, frame.height, tauL, tauH, sigma);
+      const parts = withMx ? [frame.rgb, enhanced, fused.lam] : [frame.rgb, fused.lam];
+      const composite = composeVideoFrames(parts, frame.width, frame.height);
+      renderVideoRgb(canvas, composite.rgb, composite.width, composite.height);
+      $('#videoProgressNote').textContent = `已处理 ${index + 1}/${frameCount} 帧 · ${(performance.now() - started).toFixed(0)} ms · 结果在本机生成`;
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+    }
+  } finally {
+    recorder.stop();
+    await stopped;
+    stream.getTracks().forEach((track) => track.stop());
+    $('#videoRunButton').disabled = false;
+  }
+  const blob = new Blob(chunks, { type: mime });
+  state.videoOutputUrl = URL.createObjectURL(blob);
+  $('#videoOutput').src = state.videoOutputUrl;
+  $('#videoDownloadButton').disabled = false;
+  $('#videoProgressNote').textContent = `完成 ${frameCount} 帧 · ${mime} · ${(performance.now() - started).toFixed(0)} ms。输出视频由浏览器本地编码。`;
+  setStatus('浏览器端推理已完成');
+}
+
+function formatMetric(value) {
+  if (typeof value !== 'number' || !Number.isFinite(value)) return '—';
+  return value.toFixed(4);
+}
+
+function renderAnalysisTable(tableId, rows, columns) {
+  const table = $(`#${tableId}`);
+  const head = table.querySelector('thead');
+  const body = table.querySelector('tbody');
+  head.replaceChildren();
+  body.replaceChildren();
+  const headerRow = document.createElement('tr');
+  for (const column of columns) {
+    const cell = document.createElement('th');
+    cell.textContent = column.label;
+    headerRow.appendChild(cell);
+  }
+  head.appendChild(headerRow);
+  for (const row of rows) {
+    const tableRow = document.createElement('tr');
+    for (const column of columns) {
+      const cell = document.createElement('td');
+      cell.textContent = column.format ? column.format(row[column.key]) : String(row[column.key] ?? '—');
+      tableRow.appendChild(cell);
+    }
+    body.appendChild(tableRow);
+  }
+}
+
+function renderAnalysisFigures(tag) {
+  const container = $('#analysisFigures');
+  container.replaceChildren();
+  const available = new Set(tag === 'win_v1'
+    ? ANALYSIS_FIGURES.map(([name]) => name)
+    : ['fig_ablation.png', 'fig_exdark_mixed.png', 'fig_exposure.png', 'fig_lol_methods.png', 'fig_lol_qualitative.png', 'fig_lol_time.png', 'fig_lol_v2real_methods.png', 'fig_map_ci.png']);
+  for (const [name, caption] of ANALYSIS_FIGURES) {
+    if (!available.has(name)) continue;
+    const figure = document.createElement('figure');
+    figure.className = 'analysis-figure';
+    const image = document.createElement('img');
+    image.loading = 'lazy';
+    image.alt = caption;
+    image.src = `analysis/figures/${tag}/${name}`;
+    image.addEventListener('error', () => figure.remove(), { once: true });
+    const figcaption = document.createElement('figcaption');
+    figcaption.textContent = caption;
+    figure.append(image, figcaption);
+    container.appendChild(figure);
+  }
+}
+
+function renderAnalysis(tag) {
+  const selected = state.analysisData?.results?.[tag];
+  if (!selected) throw new Error(`没有找到 ${tag} 的实验结果`);
+  renderAnalysisTable('enhanceTable', selected.enhance || [], [
+    { key: 'experiment', label: '实验' },
+    { key: 'method', label: '方法' },
+    { key: 'psnr', label: 'PSNR', format: formatMetric },
+    { key: 'ssim', label: 'SSIM', format: formatMetric },
+    { key: 'lpips', label: 'LPIPS', format: formatMetric },
+    { key: 'time_ms', label: '耗时 ms', format: formatMetric },
+  ]);
+  renderAnalysisTable('detectTable', selected.detect || [], [
+    { key: 'experiment', label: '实验' },
+    { key: 'method', label: '方法' },
+    { key: 'map50', label: 'mAP50', format: formatMetric },
+    { key: 'precision', label: 'Precision', format: formatMetric },
+    { key: 'recall', label: 'Recall', format: formatMetric },
+    { key: 'clip_bright', label: '亮部裁剪', format: formatMetric },
+    { key: 'dark_mean', label: '暗部均值', format: formatMetric },
+  ]);
+  renderAnalysisFigures(tag);
+  const official = state.analysisData.officialTag === tag ? ' · 正式结果' : '';
+  $('#analysisNote').textContent = `${tag}${official} · 指标来自 outputs/metrics.json 的静态副本。图表随版本目录加载。`;
+}
+
+async function loadAnalysis() {
+  const select = $('#analysisTag');
+  if (!state.analysisData) {
+    $('#analysisNote').textContent = '正在读取实验结果…';
+    const response = await fetch('analysis/analysis-data.json');
+    if (!response.ok) throw new Error('实验结果读取失败');
+    state.analysisData = await response.json();
+    select.replaceChildren();
+    for (const tag of state.analysisData.tags || Object.keys(state.analysisData.results || {})) {
+      const option = document.createElement('option');
+      option.value = tag;
+      option.textContent = tag === state.analysisData.officialTag ? `${tag}（正式）` : tag;
+      select.appendChild(option);
+    }
+    select.value = state.analysisData.officialTag || select.options[0]?.value || '';
+  }
+  renderAnalysis(select.value || state.analysisData.officialTag);
+}
+
+function downloadAnalysis() {
+  if (!state.analysisData) return;
+  const tag = $('#analysisTag').value;
+  const payload = {
+    officialTag: state.analysisData.officialTag,
+    tag,
+    results: state.analysisData.results?.[tag] || null,
+  };
+  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.download = `nightvision-x-${tag}-metrics.json`;
+  link.href = url;
+  link.click();
+  URL.revokeObjectURL(url);
+}
+
+function showPage(page) {
+  const validPages = new Set(['enhance', 'detect', 'analysis', 'video']);
+  const selected = validPages.has(page) ? page : 'enhance';
+  document.querySelectorAll('[data-page]').forEach((section) => {
+    section.classList.toggle('is-hidden', section.dataset.page !== selected);
+  });
+  document.querySelectorAll('[data-page-target]').forEach((button) => {
+    const active = button.dataset.pageTarget === selected;
+    button.classList.toggle('active', active);
+    button.setAttribute('aria-selected', String(active));
+  });
+  if (selected === 'analysis') loadAnalysis().catch(showError);
+}
+
 function downloadLam() {
   if (!state.lam) return;
   const link = document.createElement('a');
@@ -407,6 +689,19 @@ function updateSliderLabels() {
   $('#confValue').textContent = Number($('#confidence').value).toFixed(2);
 }
 
+function resetParameters() {
+  $('#tauL').value = DEFAULT_PARAMETERS.tauL;
+  $('#tauH').value = DEFAULT_PARAMETERS.tauH;
+  $('#sigma').value = DEFAULT_PARAMETERS.sigma;
+  $('#confidence').value = DEFAULT_PARAMETERS.confidence;
+  $('#videoWithMx').checked = false;
+  updateSliderLabels();
+  setProgress('参数已复位。重新运行增强或视频处理即可应用默认值。');
+  $('#videoProgressNote').textContent = state.videoFile
+    ? '参数已复位。点击“逐帧增强”重新生成视频。'
+    : '选择短视频后开始处理。';
+}
+
 function showError(error) {
   console.error(error);
   setStatus('运行失败', 'error');
@@ -418,6 +713,28 @@ $('#sampleButton').addEventListener('click', () => loadSample().catch(showError)
 $('#enhanceButton').addEventListener('click', () => runEnhancement().catch(showError));
 $('#detectButton').addEventListener('click', () => runDetection().catch(showError));
 $('#downloadButton').addEventListener('click', downloadLam);
+$('#videoInput').addEventListener('change', (event) => loadVideoFile(event.target.files[0]).catch(showError));
+$('#videoRunButton').addEventListener('click', () => runVideo().catch(showError));
+$('#videoDownloadButton').addEventListener('click', () => {
+  if (!state.videoOutputUrl) return;
+  const link = document.createElement('a');
+  link.download = 'nightvision-x-video.webm';
+  link.href = state.videoOutputUrl;
+  link.click();
+});
+$('#resetButton').addEventListener('click', resetParameters);
+$('#analysisLoadButton').addEventListener('click', () => loadAnalysis().catch(showError));
+$('#analysisDownloadButton').addEventListener('click', downloadAnalysis);
+$('#analysisTag').addEventListener('change', () => {
+  if (state.analysisData) renderAnalysis($('#analysisTag').value);
+});
+for (const button of document.querySelectorAll('[data-page-target]')) {
+  button.addEventListener('click', () => {
+    const page = button.dataset.pageTarget;
+    showPage(page);
+    history.replaceState(null, '', `#${page}`);
+  });
+}
 for (const id of ['tauL', 'tauH', 'sigma', 'confidence']) $(`#${id}`).addEventListener('input', updateSliderLabels);
 
 const dropZone = $('#dropZone');
@@ -432,6 +749,7 @@ for (const eventName of ['dragleave', 'drop']) dropZone.addEventListener(eventNa
 dropZone.addEventListener('drop', (event) => loadFile(event.dataTransfer.files[0]).catch(showError));
 
 updateSliderLabels();
+showPage(window.location.hash.slice(1) || 'enhance');
 loadSample().catch(() => {
   setProgress('请上传图片开始本地推理。');
 });

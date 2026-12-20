@@ -1,7 +1,7 @@
 <!--
 [INPUT]: local browser files, ONNX Runtime WebAssembly, and user-selected images
-[OUTPUT]: static NightVision-X enhancement and detection interface
-[POS]: public entry page for browser/. It delegates all inference to app.js.
+[OUTPUT]: static NightVision-X interface for enhancement, detection, experiment analysis, and video processing
+[POS]: public entry page for browser/. It delegates inference and local result rendering to app.js.
 [PROTOCOL]: Update this header on change, then check CLAUDE.md
 -->
 <!doctype html>
@@ -32,7 +32,14 @@
       <span>模型在浏览器中运行。上传的图片不会发送到服务器，页面只读取本地文件。</span>
     </section>
 
-    <section class="panel controls-panel">
+    <nav class="page-nav" aria-label="项目页面">
+      <button class="page-tab active" data-page-target="enhance" type="button">图像增强</button>
+      <button class="page-tab" data-page-target="detect" type="button">目标检测</button>
+      <button class="page-tab" data-page-target="analysis" type="button">实验分析</button>
+      <button class="page-tab" data-page-target="video" type="button">视频处理</button>
+    </nav>
+
+    <section class="panel controls-panel" data-page="enhance">
       <div class="panel-heading">
         <div>
           <p class="kicker">01 / ENHANCE</p>
@@ -60,6 +67,7 @@
           <div class="button-row">
             <button class="button primary" id="enhanceButton" type="button">运行本地增强</button>
             <button class="button" id="downloadButton" type="button" disabled>下载 LAM 结果</button>
+            <button class="button" id="resetButton" type="button">复位参数</button>
           </div>
         </div>
       </div>
@@ -67,7 +75,7 @@
       <p class="progress-note" id="progressNote">首次运行会在浏览器内加载 ONNX 模型。</p>
     </section>
 
-    <section class="results-grid">
+    <section class="results-grid" data-page="enhance">
       <article class="result-card featured"><div class="result-label">原图</div><canvas id="originalCanvas"></canvas></article>
       <article class="result-card"><div class="result-label">Multinex</div><canvas id="enhancedCanvas"></canvas></article>
       <article class="result-card"><div class="result-label">Multinex + LAM</div><canvas id="lamCanvas"></canvas></article>
@@ -86,7 +94,7 @@
       </aside>
     </section>
 
-    <section class="panel detect-panel">
+    <section class="panel detect-panel" data-page="detect">
       <div class="panel-heading">
         <div>
           <p class="kicker">02 / DETECT</p>
@@ -108,8 +116,57 @@
       </div>
     </section>
 
-    <section class="panel explain-panel">
-      <p class="kicker">03 / METHOD</p>
+    <section class="panel analysis-panel" data-page="analysis">
+      <div class="panel-heading">
+        <div>
+          <p class="kicker">03 / ANALYSIS</p>
+          <h2>实验分析</h2>
+        </div>
+        <span class="chip">win_v1 · 静态结果</span>
+      </div>
+      <div class="analysis-controls">
+        <label>结果版本
+          <select id="analysisTag"></select>
+        </label>
+        <button class="button primary" id="analysisLoadButton" type="button">读取实验结果</button>
+        <button class="button" id="analysisDownloadButton" type="button">下载当前 JSON</button>
+      </div>
+      <p class="progress-note" id="analysisNote">正在读取 outputs/metrics.json 的静态副本。</p>
+      <div class="analysis-tables">
+        <div><h3>增强与消融（LOL-v1）</h3><div class="table-scroll"><table id="enhanceTable"><thead></thead><tbody></tbody></table></div></div>
+        <div><h3>下游检测（ExDark）</h3><div class="table-scroll"><table id="detectTable"><thead></thead><tbody></tbody></table></div></div>
+      </div>
+      <div class="analysis-figures" id="analysisFigures"></div>
+    </section>
+
+    <section class="panel video-panel" data-page="video">
+      <div class="panel-heading">
+        <div>
+          <p class="kicker">04 / VIDEO</p>
+          <h2>视频逐帧增强</h2>
+        </div>
+        <span class="chip">本机处理 · WebM 导出</span>
+      </div>
+      <p class="video-note">视频帧独立执行 Multinex + LAM。浏览器最多处理前 300 帧，长边缩到 640 像素。视频内容不会上传。</p>
+      <div class="video-controls">
+        <label class="video-file-picker">选择短视频
+          <input id="videoInput" type="file" accept="video/*">
+        </label>
+        <label class="check-control"><input id="videoWithMx" type="checkbox"> 输出原视频、Multinex、LAM 三列</label>
+        <button class="button primary" id="videoRunButton" type="button" disabled>逐帧增强</button>
+        <button class="button" id="videoDownloadButton" type="button" disabled>下载 WebM</button>
+      </div>
+      <p class="file-note" id="videoNote">还没有选择视频。</p>
+      <p class="progress-note" id="videoProgressNote">选择短视频后开始处理。</p>
+      <div class="video-stage">
+        <video id="videoSource" controls muted playsinline></video>
+        <canvas id="videoCanvas"></canvas>
+        <video id="videoOutput" controls playsinline></video>
+      </div>
+    </section>
+
+    <section class="panel explain-panel" data-page="enhance">
+      <p class="kicker">METHOD / LOCAL</p>
       <h2>方法说明</h2>
       <div class="method-columns">
         <div><h3>Multinex</h3><p>浏览器加载预训练 ONNX 网络。网络只做前向推理，不上传图片，也不需要魔塔创空间的 Python 进程。</p></div>

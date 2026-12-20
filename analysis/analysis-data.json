@@ -1,0 +1,560 @@
+{
+  "officialTag": "win_v1",
+  "tags": [
+    "win_v1",
+    "mac_v0",
+    "win_v0"
+  ],
+  "results": {
+    "mac_v0": {
+      "enhance": [
+        {
+          "experiment": "enhance/test_mac_v0",
+          "method": "input",
+          "psnr": 7.7733,
+          "ssim": 0.1952,
+          "lpips": 0.5596,
+          "time_ms": 0.0
+        },
+        {
+          "experiment": "enhance/test_mac_v0",
+          "method": "gamma",
+          "psnr": 16.8739,
+          "ssim": 0.6344,
+          "lpips": 0.414,
+          "time_ms": 14.3127
+        },
+        {
+          "experiment": "enhance/test_mac_v0",
+          "method": "clahe",
+          "psnr": 9.1323,
+          "ssim": 0.3617,
+          "lpips": 0.5029,
+          "time_ms": 9.5654
+        },
+        {
+          "experiment": "enhance/test_mac_v0",
+          "method": "multinex",
+          "psnr": 23.1828,
+          "ssim": 0.842,
+          "lpips": 0.1248,
+          "time_ms": 1569.226
+        },
+        {
+          "experiment": "enhance/test_mac_v0",
+          "method": "lam_fixed",
+          "psnr": 23.1136,
+          "ssim": 0.8416,
+          "lpips": 0.1251,
+          "time_ms": 1628.8972
+        },
+        {
+          "experiment": "enhance/test_mac_v0",
+          "method": "lam_pixel",
+          "psnr": 22.7678,
+          "ssim": 0.8399,
+          "lpips": 0.1283,
+          "time_ms": 1626.4815
+        },
+        {
+          "experiment": "enhance/test_mac_v0",
+          "method": "lam",
+          "psnr": 22.9426,
+          "ssim": 0.8414,
+          "lpips": 0.1256,
+          "time_ms": 1585.176
+        }
+      ],
+      "detect": [
+        {
+          "experiment": "detect/main_mac_v0",
+          "method": "input",
+          "map50": 0.5894,
+          "precision": 0.6402,
+          "recall": 0.5059,
+          "clip_bright": 0.354,
+          "dark_mean": 0.0543
+        },
+        {
+          "experiment": "detect/main_mac_v0",
+          "method": "gamma",
+          "map50": 0.4945,
+          "precision": 0.671,
+          "recall": 0.4078,
+          "clip_bright": 0.5108,
+          "dark_mean": 0.4128
+        },
+        {
+          "experiment": "detect/main_mac_v0",
+          "method": "multinex",
+          "map50": 0.5628,
+          "precision": 0.6534,
+          "recall": 0.4843,
+          "clip_bright": 0.5634,
+          "dark_mean": 0.281
+        },
+        {
+          "experiment": "detect/main_mac_v0",
+          "method": "lam",
+          "map50": 0.5666,
+          "precision": 0.6432,
+          "recall": 0.4843,
+          "clip_bright": 0.3992,
+          "dark_mean": 0.2766
+        },
+        {
+          "experiment": "detect/mixed_mac_v0",
+          "method": "input",
+          "map50": 0.7203,
+          "precision": 0.7097,
+          "recall": 0.704,
+          "clip_bright": 0.4286,
+          "dark_mean": 0.0578
+        },
+        {
+          "experiment": "detect/mixed_mac_v0",
+          "method": "gamma",
+          "map50": 0.7171,
+          "precision": 0.74,
+          "recall": 0.592,
+          "clip_bright": 0.608,
+          "dark_mean": 0.4113
+        },
+        {
+          "experiment": "detect/mixed_mac_v0",
+          "method": "multinex",
+          "map50": 0.7513,
+          "precision": 0.7094,
+          "recall": 0.664,
+          "clip_bright": 0.6567,
+          "dark_mean": 0.2665
+        },
+        {
+          "experiment": "detect/mixed_mac_v0",
+          "method": "lam",
+          "map50": 0.7476,
+          "precision": 0.7105,
+          "recall": 0.648,
+          "clip_bright": 0.436,
+          "dark_mean": 0.2607
+        }
+      ]
+    },
+    "win_v0": {
+      "enhance": [
+        {
+          "experiment": "enhance/test_win_v0",
+          "method": "input",
+          "psnr": 7.7733,
+          "ssim": 0.1952,
+          "lpips": 0.5596,
+          "time_ms": 0.0
+        },
+        {
+          "experiment": "enhance/test_win_v0",
+          "method": "gamma",
+          "psnr": 16.8739,
+          "ssim": 0.6344,
+          "lpips": 0.4139,
+          "time_ms": 5.3302
+        },
+        {
+          "experiment": "enhance/test_win_v0",
+          "method": "clahe",
+          "psnr": 9.1323,
+          "ssim": 0.3617,
+          "lpips": 0.5029,
+          "time_ms": 4.0244
+        },
+        {
+          "experiment": "enhance/test_win_v0",
+          "method": "multinex",
+          "psnr": 23.1901,
+          "ssim": 0.842,
+          "lpips": 0.1248,
+          "time_ms": 212.2895
+        },
+        {
+          "experiment": "enhance/test_win_v0",
+          "method": "lam_fixed",
+          "psnr": 23.1206,
+          "ssim": 0.8416,
+          "lpips": 0.125,
+          "time_ms": 213.2706
+        },
+        {
+          "experiment": "enhance/test_win_v0",
+          "method": "lam_pixel",
+          "psnr": 22.7742,
+          "ssim": 0.8399,
+          "lpips": 0.1282,
+          "time_ms": 213.1009
+        },
+        {
+          "experiment": "enhance/test_win_v0",
+          "method": "lam",
+          "psnr": 22.949,
+          "ssim": 0.8415,
+          "lpips": 0.1255,
+          "time_ms": 213.1104
+        },
+        {
+          "experiment": "enhance/v2real_win_v0",
+          "method": "input",
+          "psnr": 9.7182,
+          "ssim": 0.1989,
+          "lpips": 0.5194,
+          "time_ms": 0.0
+        },
+        {
+          "experiment": "enhance/v2real_win_v0",
+          "method": "gamma",
+          "psnr": 17.5648,
+          "ssim": 0.6234,
+          "lpips": 0.426,
+          "time_ms": 5.3304
+        },
+        {
+          "experiment": "enhance/v2real_win_v0",
+          "method": "clahe",
+          "psnr": 11.5367,
+          "ssim": 0.4228,
+          "lpips": 0.4243,
+          "time_ms": 3.9465
+        },
+        {
+          "experiment": "enhance/v2real_win_v0",
+          "method": "multinex",
+          "psnr": 22.9546,
+          "ssim": 0.8497,
+          "lpips": 0.1792,
+          "time_ms": 212.91
+        },
+        {
+          "experiment": "enhance/v2real_win_v0",
+          "method": "lam_fixed",
+          "psnr": 22.9292,
+          "ssim": 0.8492,
+          "lpips": 0.1792,
+          "time_ms": 214.023
+        },
+        {
+          "experiment": "enhance/v2real_win_v0",
+          "method": "lam_pixel",
+          "psnr": 22.3461,
+          "ssim": 0.843,
+          "lpips": 0.1889,
+          "time_ms": 213.708
+        },
+        {
+          "experiment": "enhance/v2real_win_v0",
+          "method": "lam",
+          "psnr": 22.5819,
+          "ssim": 0.8488,
+          "lpips": 0.1808,
+          "time_ms": 213.6989
+        }
+      ],
+      "detect": [
+        {
+          "experiment": "detect/main_win_v0",
+          "method": "input",
+          "map50": 0.592,
+          "precision": 0.6404,
+          "recall": 0.5098,
+          "clip_bright": 0.354,
+          "dark_mean": 0.0543
+        },
+        {
+          "experiment": "detect/main_win_v0",
+          "method": "gamma",
+          "map50": 0.4944,
+          "precision": 0.671,
+          "recall": 0.4078,
+          "clip_bright": 0.5108,
+          "dark_mean": 0.4128
+        },
+        {
+          "experiment": "detect/main_win_v0",
+          "method": "multinex",
+          "map50": 0.5637,
+          "precision": 0.6474,
+          "recall": 0.4824,
+          "clip_bright": 0.5636,
+          "dark_mean": 0.2811
+        },
+        {
+          "experiment": "detect/main_win_v0",
+          "method": "lam",
+          "map50": 0.5651,
+          "precision": 0.6434,
+          "recall": 0.4882,
+          "clip_bright": 0.3994,
+          "dark_mean": 0.2767
+        },
+        {
+          "experiment": "detect/mixed_win_v0",
+          "method": "input",
+          "map50": 0.7125,
+          "precision": 0.7016,
+          "recall": 0.696,
+          "clip_bright": 0.4286,
+          "dark_mean": 0.0578
+        },
+        {
+          "experiment": "detect/mixed_win_v0",
+          "method": "gamma",
+          "map50": 0.6676,
+          "precision": 0.73,
+          "recall": 0.584,
+          "clip_bright": 0.608,
+          "dark_mean": 0.4113
+        },
+        {
+          "experiment": "detect/mixed_win_v0",
+          "method": "multinex",
+          "map50": 0.7507,
+          "precision": 0.7094,
+          "recall": 0.664,
+          "clip_bright": 0.6566,
+          "dark_mean": 0.2666
+        },
+        {
+          "experiment": "detect/mixed_win_v0",
+          "method": "lam",
+          "map50": 0.7486,
+          "precision": 0.7168,
+          "recall": 0.648,
+          "clip_bright": 0.436,
+          "dark_mean": 0.2608
+        }
+      ]
+    },
+    "win_v1": {
+      "enhance": [
+        {
+          "experiment": "enhance/test_win_v1",
+          "method": "input",
+          "psnr": 7.7733,
+          "ssim": 0.1952,
+          "lpips": 0.5596,
+          "time_ms": 0.0
+        },
+        {
+          "experiment": "enhance/test_win_v1",
+          "method": "gamma",
+          "psnr": 16.8739,
+          "ssim": 0.6344,
+          "lpips": 0.4139,
+          "time_ms": 5.2843
+        },
+        {
+          "experiment": "enhance/test_win_v1",
+          "method": "clahe",
+          "psnr": 9.1323,
+          "ssim": 0.3617,
+          "lpips": 0.5029,
+          "time_ms": 4.0213
+        },
+        {
+          "experiment": "enhance/test_win_v1",
+          "method": "multinex",
+          "psnr": 23.1901,
+          "ssim": 0.842,
+          "lpips": 0.1248,
+          "time_ms": 215.9453
+        },
+        {
+          "experiment": "enhance/test_win_v1",
+          "method": "lam_fixed",
+          "psnr": 23.1206,
+          "ssim": 0.8416,
+          "lpips": 0.125,
+          "time_ms": 221.999
+        },
+        {
+          "experiment": "enhance/test_win_v1",
+          "method": "lam_pixel",
+          "psnr": 22.7742,
+          "ssim": 0.8399,
+          "lpips": 0.1282,
+          "time_ms": 216.7602
+        },
+        {
+          "experiment": "enhance/test_win_v1",
+          "method": "lam",
+          "psnr": 22.949,
+          "ssim": 0.8415,
+          "lpips": 0.1255,
+          "time_ms": 216.7122
+        },
+        {
+          "experiment": "enhance/v2real_win_v1",
+          "method": "input",
+          "psnr": 9.7182,
+          "ssim": 0.1989,
+          "lpips": 0.5194,
+          "time_ms": 0.0
+        },
+        {
+          "experiment": "enhance/v2real_win_v1",
+          "method": "gamma",
+          "psnr": 17.5648,
+          "ssim": 0.6234,
+          "lpips": 0.426,
+          "time_ms": 5.3397
+        },
+        {
+          "experiment": "enhance/v2real_win_v1",
+          "method": "clahe",
+          "psnr": 11.5367,
+          "ssim": 0.4228,
+          "lpips": 0.4243,
+          "time_ms": 3.9158
+        },
+        {
+          "experiment": "enhance/v2real_win_v1",
+          "method": "multinex",
+          "psnr": 22.9546,
+          "ssim": 0.8497,
+          "lpips": 0.1792,
+          "time_ms": 212.8603
+        },
+        {
+          "experiment": "enhance/v2real_win_v1",
+          "method": "lam_fixed",
+          "psnr": 22.9292,
+          "ssim": 0.8492,
+          "lpips": 0.1792,
+          "time_ms": 213.998
+        },
+        {
+          "experiment": "enhance/v2real_win_v1",
+          "method": "lam_pixel",
+          "psnr": 22.3461,
+          "ssim": 0.843,
+          "lpips": 0.1889,
+          "time_ms": 213.6688
+        },
+        {
+          "experiment": "enhance/v2real_win_v1",
+          "method": "lam",
+          "psnr": 22.5819,
+          "ssim": 0.8488,
+          "lpips": 0.1808,
+          "time_ms": 213.6255
+        }
+      ],
+      "detect": [
+        {
+          "experiment": "detect/main_win_v1",
+          "method": "input",
+          "map50": 0.592,
+          "precision": 0.6404,
+          "recall": 0.5098,
+          "clip_bright": 0.354,
+          "dark_mean": 0.0543
+        },
+        {
+          "experiment": "detect/main_win_v1",
+          "method": "gamma",
+          "map50": 0.4944,
+          "precision": 0.671,
+          "recall": 0.4078,
+          "clip_bright": 0.5108,
+          "dark_mean": 0.4128
+        },
+        {
+          "experiment": "detect/main_win_v1",
+          "method": "multinex",
+          "map50": 0.5637,
+          "precision": 0.6474,
+          "recall": 0.4824,
+          "clip_bright": 0.5636,
+          "dark_mean": 0.2811
+        },
+        {
+          "experiment": "detect/main_win_v1",
+          "method": "lam_fixed",
+          "map50": 0.5691,
+          "precision": 0.6512,
+          "recall": 0.4941,
+          "clip_bright": 0.508,
+          "dark_mean": 0.2513
+        },
+        {
+          "experiment": "detect/main_win_v1",
+          "method": "lam_pixel",
+          "map50": 0.529,
+          "precision": 0.6349,
+          "recall": 0.4569,
+          "clip_bright": 0.354,
+          "dark_mean": 0.2811
+        },
+        {
+          "experiment": "detect/main_win_v1",
+          "method": "lam",
+          "map50": 0.5651,
+          "precision": 0.6434,
+          "recall": 0.4882,
+          "clip_bright": 0.3994,
+          "dark_mean": 0.2767
+        },
+        {
+          "experiment": "detect/mixed_win_v1",
+          "method": "input",
+          "map50": 0.7125,
+          "precision": 0.7016,
+          "recall": 0.696,
+          "clip_bright": 0.4286,
+          "dark_mean": 0.0578
+        },
+        {
+          "experiment": "detect/mixed_win_v1",
+          "method": "gamma",
+          "map50": 0.6676,
+          "precision": 0.73,
+          "recall": 0.584,
+          "clip_bright": 0.608,
+          "dark_mean": 0.4113
+        },
+        {
+          "experiment": "detect/mixed_win_v1",
+          "method": "multinex",
+          "map50": 0.7507,
+          "precision": 0.7094,
+          "recall": 0.664,
+          "clip_bright": 0.6566,
+          "dark_mean": 0.2666
+        },
+        {
+          "experiment": "detect/mixed_win_v1",
+          "method": "lam_fixed",
+          "map50": 0.742,
+          "precision": 0.7203,
+          "recall": 0.68,
+          "clip_bright": 0.5583,
+          "dark_mean": 0.2168
+        },
+        {
+          "experiment": "detect/mixed_win_v1",
+          "method": "lam_pixel",
+          "map50": 0.755,
+          "precision": 0.7477,
+          "recall": 0.664,
+          "clip_bright": 0.4286,
+          "dark_mean": 0.2666
+        },
+        {
+          "experiment": "detect/mixed_win_v1",
+          "method": "lam",
+          "map50": 0.7486,
+          "precision": 0.7168,
+          "recall": 0.648,
+          "clip_bright": 0.436,
+          "dark_mean": 0.2608
+        }
+      ]
+    }
+  }
+}

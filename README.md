@@ -1,9 +1,5 @@
-# NightVision-X Browser Demo
+# NightVision-X browser demo
 
-Static browser-local deployment of the NightVision-X course project.
+This public static site runs image enhancement, detection, experiment analysis, and video processing in the visitor's browser. ONNX Runtime WebAssembly performs local inference. Images and videos stay in browser memory. Video output is WebM because it uses the browser's MediaRecorder API.
 
-- Multinex and YOLO26n run in the visitor's browser through ONNX Runtime WebAssembly.
-- Uploaded images stay in browser memory.
-- No Python server or ModelScope compute is required.
-
-Open `index.html` over HTTPS or a local static server.
+Open the live demo at https://hyatzy.github.io/nightvision-x-browser/.
