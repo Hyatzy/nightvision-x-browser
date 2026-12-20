@@ -1,0 +1,437 @@
+/**
+ * [INPUT]: browser DOM controls, local image files, Multinex and YOLO ONNX models
+ * [OUTPUT]: local image enhancement, LAM fusion, and ExDark-class detection
+ * [POS]: browser runtime for the static NightVision-X deployment. It keeps image pixels in memory.
+ * [PROTOCOL]: Update this header on change, then check CLAUDE.md
+ */
+'use strict';
+
+const $ = (selector) => document.querySelector(selector);
+const state = {
+  input: null,
+  original: null,
+  enhanced: null,
+  lam: null,
+  alpha: null,
+  light: null,
+  width: 0,
+  height: 0,
+  sessions: new Map(),
+};
+
+const MODEL_URLS = {
+  enhance: new URL('models/multinex_dagger_noref.onnx', document.baseURI).href,
+  detect: new URL('models/yolo26n.onnx', document.baseURI).href,
+};
+const COCO_TO_EXDARK = {
+  0: 'People', 1: 'Bicycle', 2: 'Car', 3: 'Motorbike', 5: 'Bus', 8: 'Boat',
+  15: 'Cat', 16: 'Dog', 39: 'Bottle', 41: 'Cup', 56: 'Chair', 60: 'Table',
+};
+
+if (window.ort) {
+  ort.env.wasm.wasmPaths = new URL('vendor/ort/', document.baseURI).href;
+  ort.env.wasm.numThreads = 1;
+  ort.env.wasm.proxy = false;
+}
+
+function setStatus(message, mode = 'ready') {
+  $('#runtimeStatus').textContent = message;
+  $('#statusDot').className = `status-dot ${mode === 'busy' ? 'busy' : mode === 'error' ? 'error' : ''}`;
+}
+
+function setProgress(message) {
+  $('#progressNote').textContent = message;
+}
+
+function clamp(value, low = 0, high = 1) {
+  return Math.min(high, Math.max(low, value));
+}
+
+function reflectIndex(index, length) {
+  if (length <= 1) return 0;
+  let value = index;
+  while (value < 0 || value >= length) {
+    value = value < 0 ? -value : 2 * length - 2 - value;
+  }
+  return value;
+}
+
+async function getSession(kind) {
+  if (!window.ort) throw new Error('ONNX Runtime Web 未加载');
+  if (!state.sessions.has(kind)) {
+    const promise = ort.InferenceSession.create(MODEL_URLS[kind], {
+      executionProviders: ['wasm'],
+      graphOptimizationLevel: 'all',
+    });
+    state.sessions.set(kind, promise);
+  }
+  return state.sessions.get(kind);
+}
+
+function imageFromSource(source) {
+  return new Promise((resolve, reject) => {
+    const image = new Image();
+    image.onload = () => resolve(image);
+    image.onerror = () => reject(new Error('图片读取失败'));
+    image.src = source;
+  });
+}
+
+async function loadFile(file) {
+  if (!file || !file.type.startsWith('image/')) throw new Error('请选择图片文件');
+  const url = URL.createObjectURL(file);
+  try {
+    state.input = await imageFromSource(url);
+    state.inputName = file.name;
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+  $('#fileNote').textContent = `${state.inputName} · ${state.input.naturalWidth} × ${state.input.naturalHeight}`;
+  renderInputPreview();
+  resetResults();
+}
+
+async function loadSample() {
+  const response = await fetch('assets/example-lowlight.jpg');
+  if (!response.ok) throw new Error('示例图读取失败');
+  const blob = await response.blob();
+  await loadFile(new File([blob], 'example-lowlight.jpg', { type: blob.type }));
+}
+
+function prepareImage(image, maxSide = 768) {
+  const scale = Math.min(1, maxSide / Math.max(image.naturalWidth, image.naturalHeight));
+  let width = Math.max(2, Math.round(image.naturalWidth * scale));
+  let height = Math.max(2, Math.round(image.naturalHeight * scale));
+  if (width % 2) width += 1;
+  if (height % 2) height += 1;
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const context = canvas.getContext('2d', { willReadFrequently: true });
+  context.drawImage(image, 0, 0, width, height);
+  const pixels = context.getImageData(0, 0, width, height).data;
+  return { canvas, pixels, width, height };
+}
+
+function rgbaToRgb(pixels, width, height) {
+  const size = width * height;
+  const rgb = new Float32Array(size * 3);
+  for (let i = 0; i < size; i += 1) {
+    rgb[i] = pixels[i * 4] / 255;
+    rgb[size + i] = pixels[i * 4 + 1] / 255;
+    rgb[size * 2 + i] = pixels[i * 4 + 2] / 255;
+  }
+  return rgb;
+}
+
+function rgbToRgba(rgb, width, height) {
+  const size = width * height;
+  const pixels = new Uint8ClampedArray(size * 4);
+  for (let i = 0; i < size; i += 1) {
+    pixels[i * 4] = Math.round(clamp(rgb[i]) * 255);
+    pixels[i * 4 + 1] = Math.round(clamp(rgb[size + i]) * 255);
+    pixels[i * 4 + 2] = Math.round(clamp(rgb[size * 2 + i]) * 255);
+    pixels[i * 4 + 3] = 255;
+  }
+  return pixels;
+}
+
+function renderRgb(canvas, rgb, width, height) {
+  canvas.width = width;
+  canvas.height = height;
+  const context = canvas.getContext('2d');
+  context.putImageData(new ImageData(rgbToRgba(rgb, width, height), width, height), 0, 0);
+}
+
+function renderGray(canvas, values, width, height, invert = false) {
+  const size = width * height;
+  const pixels = new Uint8ClampedArray(size * 4);
+  for (let i = 0; i < size; i += 1) {
+    const value = Math.round(clamp(invert ? 1 - values[i] : values[i]) * 255);
+    pixels[i * 4] = value;
+    pixels[i * 4 + 1] = value;
+    pixels[i * 4 + 2] = value;
+    pixels[i * 4 + 3] = 255;
+  }
+  canvas.width = width;
+  canvas.height = height;
+  canvas.getContext('2d').putImageData(new ImageData(pixels, width, height), 0, 0);
+}
+
+function toTensor(rgb, width, height) {
+  return new ort.Tensor('float32', rgb, [1, 3, height, width]);
+}
+
+async function inferEnhancement(rgb, width, height) {
+  const session = await getSession('enhance');
+  const inputName = session.inputNames[0];
+  const outputName = session.outputNames[0];
+  const result = await session.run({ [inputName]: toTensor(rgb, width, height) });
+  const tensor = result[outputName];
+  const output = new Float32Array(tensor.data);
+  // Match models.multinex.enhance(): clip the network output before LAM.
+  for (let i = 0; i < output.length; i += 1) output[i] = clamp(output[i]);
+  return output;
+}
+
+function luminance(rgb, width, height) {
+  const size = width * height;
+  const output = new Float32Array(size);
+  for (let i = 0; i < size; i += 1) {
+    output[i] = 0.299 * rgb[i] + 0.587 * rgb[size + i] + 0.114 * rgb[size * 2 + i];
+  }
+  return output;
+}
+
+function gaussianBlur(values, width, height, sigma) {
+  if (sigma <= 0) return values.slice();
+  const radius = Math.min(Math.max(1, Math.ceil(3 * sigma)), Math.min(width, height) - 1);
+  const kernel = new Float32Array(radius * 2 + 1);
+  let total = 0;
+  for (let k = -radius; k <= radius; k += 1) {
+    const value = Math.exp(-(k * k) / (2 * sigma * sigma));
+    kernel[k + radius] = value;
+    total += value;
+  }
+  for (let k = 0; k < kernel.length; k += 1) kernel[k] /= total;
+  const horizontal = new Float32Array(width * height);
+  const output = new Float32Array(width * height);
+  for (let y = 0; y < height; y += 1) {
+    const row = y * width;
+    for (let x = 0; x < width; x += 1) {
+      let sum = 0;
+      for (let k = -radius; k <= radius; k += 1) {
+        sum += values[row + reflectIndex(x + k, width)] * kernel[k + radius];
+      }
+      horizontal[row + x] = sum;
+    }
+  }
+  for (let y = 0; y < height; y += 1) {
+    for (let x = 0; x < width; x += 1) {
+      let sum = 0;
+      for (let k = -radius; k <= radius; k += 1) {
+        sum += horizontal[reflectIndex(y + k, height) * width + x] * kernel[k + radius];
+      }
+      output[y * width + x] = sum;
+    }
+  }
+  return output;
+}
+
+function lamFuse(input, enhanced, width, height, tauL, tauH, sigma) {
+  if (tauH <= tauL) throw new Error('τh 必须大于 τl');
+  const size = width * height;
+  const y = luminance(input, width, height);
+  const light = gaussianBlur(y, width, height, sigma);
+  const alpha = new Float32Array(size);
+  const lam = new Float32Array(size * 3);
+  const denominator = tauH - tauL;
+  let alphaSum = 0;
+  for (let i = 0; i < size; i += 1) {
+    const a = clamp((tauH - light[i]) / denominator);
+    alpha[i] = a;
+    alphaSum += a;
+    lam[i] = a * enhanced[i] + (1 - a) * input[i];
+    lam[size + i] = a * enhanced[size + i] + (1 - a) * input[size + i];
+    lam[size * 2 + i] = a * enhanced[size * 2 + i] + (1 - a) * input[size * 2 + i];
+  }
+  return { lam, alpha, light, alphaMean: alphaSum / size };
+}
+
+function renderInputPreview() {
+  if (!state.input) return;
+  const prepared = prepareImage(state.input);
+  state.width = prepared.width;
+  state.height = prepared.height;
+  state.original = rgbaToRgb(prepared.pixels, prepared.width, prepared.height);
+  renderRgb($('#originalCanvas'), state.original, state.width, state.height);
+  $('#metricSize').textContent = `${state.width} × ${state.height}`;
+}
+
+function resetResults() {
+  state.enhanced = null;
+  state.lam = null;
+  state.alpha = null;
+  state.light = null;
+  for (const id of ['enhancedCanvas', 'lamCanvas', 'alphaCanvas', 'lightCanvas']) {
+    const canvas = $(`#${id}`);
+    canvas.width = 1;
+    canvas.height = 1;
+  }
+  $('#detectButton').disabled = true;
+  $('#downloadButton').disabled = true;
+  $('#detectNote').textContent = '先运行图像增强，再开始检测。';
+  for (const id of ['metricEnhance', 'metricLam', 'metricAlpha']) $(`#${id}`).textContent = '—';
+}
+
+async function runEnhancement() {
+  if (!state.original) throw new Error('请先选择图片');
+  setStatus('正在本地推理', 'busy');
+  $('#enhanceButton').disabled = true;
+  const started = performance.now();
+  try {
+    setProgress('正在浏览器内执行 Multinex ONNX…');
+    const enhancedStarted = performance.now();
+    state.enhanced = await inferEnhancement(state.original, state.width, state.height);
+    const enhancedMs = performance.now() - enhancedStarted;
+    const tauL = Number($('#tauL').value);
+    const tauH = Number($('#tauH').value);
+    const sigma = Number($('#sigma').value);
+    const lamStarted = performance.now();
+    const fused = lamFuse(state.original, state.enhanced, state.width, state.height, tauL, tauH, sigma);
+    const lamMs = performance.now() - lamStarted;
+    state.lam = fused.lam;
+    state.alpha = fused.alpha;
+    state.light = fused.light;
+    renderRgb($('#enhancedCanvas'), state.enhanced, state.width, state.height);
+    renderRgb($('#lamCanvas'), state.lam, state.width, state.height);
+    renderGray($('#alphaCanvas'), state.alpha, state.width, state.height);
+    renderGray($('#lightCanvas'), state.light, state.width, state.height);
+    $('#metricEnhance').textContent = `${enhancedMs.toFixed(0)} ms`;
+    $('#metricLam').textContent = `${lamMs.toFixed(0)} ms`;
+    $('#metricAlpha').textContent = fused.alphaMean.toFixed(3);
+    $('#detectButton').disabled = false;
+    $('#downloadButton').disabled = false;
+    $('#detectNote').textContent = '模型已在本机运行。点击按钮比较三路检测结果。';
+    setProgress(`完成。总耗时 ${(performance.now() - started).toFixed(0)} ms，图片未离开浏览器。`);
+    setStatus('浏览器端推理已完成');
+  } finally {
+    $('#enhanceButton').disabled = false;
+  }
+}
+
+function canvasToRgb(canvas) {
+  const context = canvas.getContext('2d', { willReadFrequently: true });
+  const pixels = context.getImageData(0, 0, canvas.width, canvas.height).data;
+  return rgbaToRgb(pixels, canvas.width, canvas.height);
+}
+
+function letterbox(rgb, width, height, target = 640) {
+  const scale = Math.min(target / width, target / height);
+  const drawWidth = Math.max(1, Math.round(width * scale));
+  const drawHeight = Math.max(1, Math.round(height * scale));
+  const sourceCanvas = document.createElement('canvas');
+  sourceCanvas.width = width;
+  sourceCanvas.height = height;
+  renderRgb(sourceCanvas, rgb, width, height);
+  const canvas = document.createElement('canvas');
+  canvas.width = target;
+  canvas.height = target;
+  const context = canvas.getContext('2d', { willReadFrequently: true });
+  context.fillStyle = 'rgb(114,114,114)';
+  context.fillRect(0, 0, target, target);
+  const padX = (target - drawWidth) / 2;
+  const padY = (target - drawHeight) / 2;
+  context.drawImage(sourceCanvas, padX, padY, drawWidth, drawHeight);
+  return { rgb: rgbaToRgb(context.getImageData(0, 0, target, target).data, target, target), scale, padX, padY };
+}
+
+async function inferDetections(rgb, width, height, confidence) {
+  const prepared = letterbox(rgb, width, height);
+  const session = await getSession('detect');
+  const inputName = session.inputNames[0];
+  const outputName = session.outputNames[0];
+  const result = await session.run({ [inputName]: toTensor(prepared.rgb, 640, 640) });
+  const data = result[outputName].data;
+  const detections = [];
+  for (let i = 0; i < 1000; i += 1) {
+    const offset = i * 6;
+    const score = Number(data[offset + 4]);
+    const classId = Math.round(Number(data[offset + 5]));
+    if (score < confidence || !COCO_TO_EXDARK[classId]) continue;
+    const x1 = clamp((Number(data[offset]) - prepared.padX) / prepared.scale, 0, width);
+    const y1 = clamp((Number(data[offset + 1]) - prepared.padY) / prepared.scale, 0, height);
+    const x2 = clamp((Number(data[offset + 2]) - prepared.padX) / prepared.scale, 0, width);
+    const y2 = clamp((Number(data[offset + 3]) - prepared.padY) / prepared.scale, 0, height);
+    if (x2 <= x1 || y2 <= y1) continue;
+    detections.push({ className: COCO_TO_EXDARK[classId], score, x1, y1, x2, y2 });
+  }
+  return detections.sort((a, b) => b.score - a.score).slice(0, 50);
+}
+
+function drawDetections(canvas, rgb, width, height, detections) {
+  renderRgb(canvas, rgb, width, height);
+  const context = canvas.getContext('2d');
+  const scale = canvas.clientWidth / width || 1;
+  context.lineWidth = Math.max(2, 2 / scale);
+  context.font = `${Math.max(12, Math.round(13 / scale))}px system-ui`;
+  for (const item of detections) {
+    context.strokeStyle = '#f4c95d';
+    context.fillStyle = '#17202c';
+    context.strokeRect(item.x1, item.y1, item.x2 - item.x1, item.y2 - item.y1);
+    const label = `${item.className} ${(item.score * 100).toFixed(0)}%`;
+    const textWidth = context.measureText(label).width + 8;
+    const textY = Math.max(16, item.y1);
+    context.fillRect(item.x1, textY - 16, textWidth, 16);
+    context.fillStyle = '#fff';
+    context.fillText(label, item.x1 + 4, textY - 4);
+  }
+}
+
+async function runDetection() {
+  if (!state.original || !state.enhanced || !state.lam) throw new Error('请先运行图像增强');
+  setStatus('正在本地检测', 'busy');
+  $('#detectButton').disabled = true;
+  try {
+    const confidence = Number($('#confidence').value);
+    setProgress('正在浏览器内执行 YOLO26n ONNX…');
+    const started = performance.now();
+    // ONNX Runtime Web serializes one session. Keep the three comparisons
+    // sequential so a second run never collides with the first one.
+    const original = await inferDetections(state.original, state.width, state.height, confidence);
+    const enhanced = await inferDetections(state.enhanced, state.width, state.height, confidence);
+    const lam = await inferDetections(state.lam, state.width, state.height, confidence);
+    drawDetections($('#detectOriginalCanvas'), state.original, state.width, state.height, original);
+    drawDetections($('#detectEnhancedCanvas'), state.enhanced, state.width, state.height, enhanced);
+    drawDetections($('#detectLamCanvas'), state.lam, state.width, state.height, lam);
+    $('#detectNote').textContent = `检测完成 ${(performance.now() - started).toFixed(0)} ms · 置信度 ≥ ${confidence.toFixed(2)} · 原图 ${original.length} 个，Multinex ${enhanced.length} 个，LAM ${lam.length} 个`;
+    setProgress('检测结果已绘制在本机画布。');
+    setStatus('浏览器端推理已完成');
+  } finally {
+    $('#detectButton').disabled = false;
+  }
+}
+
+function downloadLam() {
+  if (!state.lam) return;
+  const link = document.createElement('a');
+  link.download = 'nightvision-x-lam.png';
+  link.href = $('#lamCanvas').toDataURL('image/png');
+  link.click();
+}
+
+function updateSliderLabels() {
+  $('#tauLValue').textContent = Number($('#tauL').value).toFixed(2);
+  $('#tauHValue').textContent = Number($('#tauH').value).toFixed(2);
+  $('#sigmaValue').textContent = `${$('#sigma').value} px`;
+  $('#confValue').textContent = Number($('#confidence').value).toFixed(2);
+}
+
+function showError(error) {
+  console.error(error);
+  setStatus('运行失败', 'error');
+  setProgress(error.message || String(error));
+}
+
+$('#fileInput').addEventListener('change', (event) => loadFile(event.target.files[0]).catch(showError));
+$('#sampleButton').addEventListener('click', () => loadSample().catch(showError));
+$('#enhanceButton').addEventListener('click', () => runEnhancement().catch(showError));
+$('#detectButton').addEventListener('click', () => runDetection().catch(showError));
+$('#downloadButton').addEventListener('click', downloadLam);
+for (const id of ['tauL', 'tauH', 'sigma', 'confidence']) $(`#${id}`).addEventListener('input', updateSliderLabels);
+
+const dropZone = $('#dropZone');
+for (const eventName of ['dragenter', 'dragover']) dropZone.addEventListener(eventName, (event) => {
+  event.preventDefault();
+  dropZone.classList.add('dragging');
+});
+for (const eventName of ['dragleave', 'drop']) dropZone.addEventListener(eventName, (event) => {
+  event.preventDefault();
+  dropZone.classList.remove('dragging');
+});
+dropZone.addEventListener('drop', (event) => loadFile(event.dataTransfer.files[0]).catch(showError));
+
+updateSliderLabels();
+loadSample().catch(() => {
+  setProgress('请上传图片开始本地推理。');
+});
