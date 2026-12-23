@@ -12,7 +12,7 @@
   <meta name="description" content="NightVision-X 浏览器端低光照增强与目标检测">
   <title>NightVision-X · 浏览器端视觉增强</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 42 42'%3E%3Crect width='42' height='42' rx='10' fill='%23080b10'/%3E%3Cpath fill='%2364f5cf' d='M2 33 14 9h7L9 33zm13 0L27 9h7L22 33zm14 0 8-16 4 7-5 9z'/%3E%3C/svg%3E">
-  <link rel="stylesheet"  href="styles.css?v=studio1">
+  <link rel="stylesheet"  href="styles.css?v=picker2">
   <link rel="preload" href="night-road.jpg" as="image">
 </head>
 <body>
@@ -79,10 +79,9 @@
     <section class="panel detect-panel" data-page="detect">
       <div class="panel-heading">
         <div>
-          <p class="kicker">02 / DETECT</p>
+          <p class="kicker">02 / DETECT　<span class="chip">YOLO26n · ExDark 12 类</span></p>
           <h2>夜间目标检测</h2>
         </div>
-        <span class="chip">YOLO26n · ExDark 12 类</span>
       </div>
       <div class="detect-controls">
         <label>置信度阈值 <output id="confValue">0.25</output>
@@ -91,8 +90,8 @@
         <button class="button primary" id="detectButton" type="button" disabled><svg aria-hidden="true" class="ico" viewBox="0 0 24 24"><path d="M3 9V5q0-2 2-2h4m6 0h4q2 0 2 2v4m0 6v4q0 2-2 2h-4m-6 0H5q-2 0-2-2v-4 M8 8h8v8H8z"/></svg>检测原图、Multinex 与 LAM</button>
         <button class="button" id="detectResetButton" type="button"><svg aria-hidden="true" class="ico" viewBox="0 0 24 24"><path d="M3 4v6h6M3 10a9 9 0 1 1 2 8"/></svg>复位参数</button>
       </div>
-      <p class="progress-note" id="detectNote" role="status">先运行图像增强，再开始检测。</p>
-      <button id="backPhoto" class="link">前往图像增强 →</button><div class="detect-results">
+      <p class="progress-note" id="detectNote" role="status">选择示例图或自己的图片，自动比较三路检测结果。</p>
+      <div class="detect-results" hidden>
         <article class="result-card"><div class="result-label">原图检测</div><canvas id="detectOriginalCanvas"></canvas></article>
         <article class="result-card"><div class="result-label">Multinex 后检测</div><canvas id="detectEnhancedCanvas"></canvas></article>
         <article class="result-card"><div class="result-label">LAM 后检测</div><canvas id="detectLamCanvas"></canvas></article>
@@ -160,14 +159,14 @@
     <footer><span><svg aria-hidden="true" class="ico" viewBox="0 0 24 24"><path d="M5 5h14v14H5ZM9 9h6v6H9ZM9 2v3m6-3v3M9 19v3m6-3v3M2 9h3m-3 6h3m14-6h3m-3 6h3"/></svg>ONNX Runtime · WebAssembly</span><span>NightVision-X &nbsp; / &nbsp; 计算机视觉课程项目</span></footer>
   </main>
   <dialog id="guide"><div class="cap"><h2>使用说明</h2><button type="button" class="button plain" id="dismiss" aria-label="关闭"><svg aria-hidden="true" class="ico" viewBox="0 0 24 24"><path d="M6 6l12 12M6 18 18 6"/></svg></button></div>
-    <h3>01　打开图片</h3><p>选择示例或拖入本地照片。模型在浏览器中运行，首次使用需要加载模型文件，图片和视频留在本机。</p>
+    <h3>01　打开图片</h3><p>增强页和检测页都可选择示例图或自己的图片。检测页选图后会自动运行三路检测。模型在浏览器中运行，首次使用需要加载模型文件，图片和视频留在本机。</p>
     <h3>02　调整增强效果</h3><p>拖动分隔线比较原图和 LAM。暗部偏向 Multinex，亮部保留原图。提高低亮度阈值会扩大充分增强的区域。平滑值控制判断亮度时参考的邻域大小。</p>
     <h3>03　查看与导出</h3><p>底部切换权重和亮度视图。下载按钮保存当前 LAM 结果。目标检测会同时比较三种图像。视频使用同一组参数，导出无声 WebM。</p>
     <small>示例图来自 ExDark · 2015_03079 / 2015_00579</small>
   </dialog>
   <dialog id="zoom"><form method="dialog"><button class="plain" aria-label="关闭"><svg aria-hidden="true" class="ico" viewBox="0 0 24 24"><path d="M6 6l12 12M6 18 18 6"/></svg></button></form><img alt="放大查看结果"></dialog>
   <script src="vendor/ort/ort.min.js"></script>
-  <script src="app.js?v=studio1"></script>
-  <script src="studio.js?v=studio1"></script>
+  <script src="app.js?v=picker2"></script>
+  <script src="studio.js?v=picker2"></script>
 </body>
 </html>

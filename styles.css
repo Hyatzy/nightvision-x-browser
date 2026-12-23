@@ -46,7 +46,8 @@ nav i{position:absolute;left:4px;top:4px;height:calc(100% - 8px);width:calc(25% 
 h1{font-size:clamp(27px,2.2vw,34px);font-weight:650;letter-spacing:.01em}
 .sub{border-left:1px solid #ffffff29;padding-left:17px;gap:6px;color:#abbbc9;font-size:13px}
 .sub svg{width:15px;color:#94c3bb}
-.topline .tools,.run{gap:10px}
+.tools,.run{gap:10px}
+.detect-panel .kicker .chip{letter-spacing:0}
 .button,select,.video-file-picker{min-height:42px;display:inline-flex;align-items:center;justify-content:center;gap:8px;background:#161d27;border:1px solid #303946;border-radius:10px;padding:0 17px;font-size:14px;font-weight:520}
 .button:hover:enabled,.video-file-picker:hover,select:hover{background:#212c37;border-color:#536171}
 .button.upload{background:#e8f3f6;color:#0b151e;border-color:transparent;font-weight:600}
@@ -133,7 +134,7 @@ main>.panel{padding:30px;margin-top:34px}
 .video-file-picker input{position:absolute;inset:0;width:100%;opacity:0;cursor:pointer}
 .video-file-picker:focus-within{outline:2px solid var(--mint)}
 .check-control{align-self:center}
-.link{color:var(--mint);margin:10px 0}
+
 .detect-results,.video-stage,.analysis-figures{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:22px}
 .result-card,.analysis-figure,.video-stage>*{border-radius:12px;background:#080d14;border:1px solid var(--edge);overflow:hidden;min-width:0}
 .result-label,figcaption{padding:14px 16px;font-size:13px}
@@ -192,8 +193,8 @@ dialog small{display:block;margin-top:18px}
 }
 @media(max-width:640px){
  .wrap{width:93%}.brand{font-size:19px}.mast{padding:9px 0 11px}.page-tab{gap:5px;padding:10px 1px;font-size:13px}.page-tab svg{width:15px}
- .topline{margin:18px 0 14px;gap:5px}.topline .tools{gap:7px}.topline .sub{display:none}
- .topline h1{font-size:22px}.topline .button{min-height:36px;padding:0 10px;gap:5px;font-size:13px}.topline .ico{width:16px}
+ .topline{margin:18px 0 14px;gap:5px}.tools{gap:7px}.topline .sub{display:none}
+ .topline h1{font-size:22px}.tools .button{min-height:36px;padding:0 10px;gap:5px;font-size:13px}.tools .ico{width:16px}
  #choose .ico:first-child{display:none}#sampleList{right:-28px}.system{font-size:12px;gap:7px}
  .tag{font-size:10px;padding:4px 8px;top:10px}.before{left:10px}.after{right:10px}#split span{width:32px;height:32px}
  .panel{border-radius:15px}.viewbar{min-height:0;padding:5px 7px}.modes{flex:1;justify-content:space-between}
@@ -201,10 +202,20 @@ dialog small{display:block;margin-top:18px}
  .inspector{display:flex;padding:14px 16px;gap:13px}.graph{width:100%;padding:9px 12px 6px}#histogram{height:46px;margin-top:3px}
  .sliders{gap:9px}.range{gap:4px;font-size:13px}.range output{font-size:12px;padding:3px 6px}
  .run .button{height:44px}.metabar{gap:5px}.metrics{padding:15px}dl{grid-template-columns:1fr 1fr;gap:16px}dl div:nth-child(odd){border:0;padding:0}
- footer{font-size:11px;gap:6px}.topline .tools{flex:none}.panel-heading h2{font-size:22px}
+ footer{font-size:11px;gap:6px}.tools{flex:none}.panel-heading h2{font-size:22px}
  .button{font-size:13px;padding:0 11px}.analysis-controls,.video-controls,.detect-controls{gap:10px}.analysis-controls label{width:100%}
  .analysis-controls label select{flex:1}.check-control{font-size:13px}main>.panel{padding:15px}
  .graph span{font-size:10px}#version{font-size:11px}#help{margin-left:2px}
 }
-@media(max-width:390px){.page-tab svg{display:none}.topline h1{font-size:19px}.topline .button{font-size:12px;padding:0 7px}.modes button{padding:6px 4px;font-size:11px}}
+@media(max-width:390px){.page-tab svg{display:none}.topline h1{font-size:19px}.tools .button{font-size:12px;padding:0 7px}.modes button{padding:6px 4px;font-size:11px}}
+@media(max-width:640px){
+ .detect-panel .tools{width:100%}
+ .detect-panel .upload{flex:1}
+ .detect-panel #sampleList{left:0;right:auto}
+}
+@media(max-width:365px){
+ .topline{align-items:flex-start;flex-direction:column;gap:10px}
+ .topline .tools{width:100%}.topline .upload{flex:1}
+ .topline #sampleList{left:0;right:auto}
+}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important}}

@@ -1,6 +1,6 @@
 /*
  * [INPUT] index.html 的控件和 app.js 中的本地模型、图像缓冲区与指标
- * [OUTPUT] 交互式对比、亮度直方图、键盘导航、四页操作
+ * [OUTPUT] 增强与检测共享选图入口、交互式对比、亮度直方图和键盘导航
  * [POS] 展示层仅复用本地推理结果。文件不离开浏览器。
  * [PROTOCOL]: Update this header on change, then check CLAUDE.md
  */
@@ -81,8 +81,7 @@ function clearDetection() {
   }
   $('.detect-results').hidden=!state.lam;
   $('.detect-results').classList.add('preview');
-  $('#backPhoto').hidden=!!state.lam;
-  $('#detectNote').textContent=state.lam?'已载入当前图像和增强结果，可比较三路检测。':'先在图像增强页完成一次增强。';
+  $('#detectNote').textContent=state.lam?'已载入当前图像和增强结果，可比较三路检测。':$('#detectNote').dataset.hint;
 }
 function renderBars(rows) {
   const container=$('#psnrBars');
@@ -148,22 +147,28 @@ async function enhance() {
     $('#enhanceButton span').textContent='运行增强';
   }
 }
-async function openImage(file) {
+function pickingForDetection() {
+  return !$('.detect-panel').classList.contains('is-hidden');
+}
+async function openImage(file, detect=pickingForDetection()) {
   if(!file) return;
   await loadFile(file);
   sampleLoaded=true;
   compare.value='48';setSplit();display('original');histogram();clearDetection();
   setProgress('已载入，可拖入另一张图替换。');
+  $('#detectNote').textContent='正在生成 Multinex 和 LAM 图像…';
   await enhance();
+  if(detect) await compareDetections();
 }
 function sample(path) {
+  const detect=pickingForDetection();
   $('#sampleList').hidden=true;
   $('#choose').setAttribute('aria-expanded','false');
   return job(async()=>{
     const response=await fetch(path);
     if(!response.ok) throw new Error('示例图读取失败，请打开本地图片。');
     const blob=await response.blob();
-    await openImage(new File([blob],path.split('/').pop(),{type:blob.type}));
+    await openImage(new File([blob],path.split('/').pop(),{type:blob.type}),detect);
   });
 }
 function applyFusion() {
@@ -179,8 +184,15 @@ function adjust(e) {
   clearTimeout(fusionTimer);
   fusionTimer=setTimeout(applyFusion,120);
 }
-function switchPage(key) {
+function renderPage(key) {
   showPage(key);
+  $('#sampleList').hidden=true;
+  $('#choose').setAttribute('aria-expanded','false');
+  const heading=pickingForDetection()?'.detect-panel .panel-heading':'.topline';
+  $(heading).append($('.tools'));
+}
+function switchPage(key) {
+  renderPage(key);
   history.replaceState(null,'','#'+key);
   if(!sampleLoaded && !busy && key==='enhance') sample('night-road.jpg');
 }
@@ -242,13 +254,13 @@ $('#resetButton').onclick=()=>{
   resetParameters();applyFusion();compare.value='48';setSplit();display('compare');
 };
 $('#confidence').oninput=updateSliderLabels;
-$('#detectButton').onclick=()=>job(async()=>{
+async function compareDetections() {
   $('#detectNote').textContent='正在比较原图、Multinex 与 LAM…';
   await runDetection();
   $('.detect-results').classList.remove('preview');
-});
+}
+$('#detectButton').onclick=()=>job(compareDetections);
 $('#detectResetButton').onclick=resetDetectionPage;
-$('#backPhoto').onclick=()=>switchPage('enhance');
 $('#analysisLoadButton').onclick=()=>loadAnalysis().catch(showError);
 $('#analysisDownloadButton').onclick=downloadAnalysis;
 $('#analysisResetButton').onclick=resetAnalysisPage;
@@ -283,7 +295,8 @@ $('#videoDownloadButton').onclick=()=>{
   const link=document.createElement('a');
   link.download='nightvision-x-video.webm';link.href=state.videoOutputUrl;link.click();
 };
+$('#detectNote').dataset.hint=$('#detectNote').textContent;
 updateSliderLabels();display('original');clearDetection();setSplit();
 const initial=location.hash.slice(1);
-showPage(initial);
+renderPage(initial);
 if(!$('.workspace').classList.contains('is-hidden')) sample('night-road.jpg');

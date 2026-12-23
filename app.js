@@ -278,7 +278,6 @@ function resetResults() {
   }
   $('#detectButton').disabled = true;
   $('#downloadButton').disabled = true;
-  $('#detectNote').textContent = '先运行图像增强，再开始检测。';
   for (const id of ['metricEnhance', 'metricLam', 'metricAlpha']) $(`#${id}`).textContent = '—';
 }
 
@@ -723,10 +722,8 @@ function resetDetectionPage() {
   $('#confidence').value = DEFAULT_PARAMETERS.confidence;
   updateSliderLabels();
   clearDetection();
-  $('#detectNote').textContent = state.enhanced
-    ? '检测参数已复位。点击按钮重新比较三路检测结果。'
-    : '先运行图像增强，再开始检测。';
-  $('#detectButton').disabled = !state.enhanced;
+  if (state.lam) $('#detectNote').textContent = '检测参数已复位。点击按钮重新比较三路检测结果。';
+  $('#detectButton').disabled = !state.lam;
   setProgress('检测参数已复位。');
 }
 
