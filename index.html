@@ -1,7 +1,7 @@
 <!--
 [INPUT]: local browser files, ONNX Runtime WebAssembly, and user-selected images
 [OUTPUT]: static NightVision-X interface for enhancement, detection, experiment analysis, and video processing
-[POS]: public entry page for browser/. It delegates inference and local result rendering to app.js.
+[POS]: public entry page for browser/. It delegates inference and local result rendering to app.js and studio.js.
 [PROTOCOL]: Update this header on change, then check CLAUDE.md
 -->
 <!doctype html>
@@ -11,89 +11,71 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="NightVision-X 浏览器端低光照增强与目标检测">
   <title>NightVision-X · 浏览器端视觉增强</title>
-  <link rel="stylesheet" href="styles.css">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 42 42'%3E%3Crect width='42' height='42' rx='10' fill='%23080b10'/%3E%3Cpath fill='%2364f5cf' d='M2 33 14 9h7L9 33zm13 0L27 9h7L22 33zm14 0 8-16 4 7-5 9z'/%3E%3C/svg%3E">
+  <link rel="stylesheet"  href="styles.css?v=studio1">
+  <link rel="preload" href="night-road.jpg" as="image">
 </head>
 <body>
-  <main class="shell">
-    <header class="hero">
-      <div>
-        <p class="eyebrow">COMPUTER VISION FINAL PROJECT</p>
-        <h1>NightVision-X</h1>
-        <p class="subtitle">局部自适应低光照增强与夜间检测</p>
-      </div>
-      <div class="runtime-card">
-        <span class="status-dot" id="statusDot"></span>
-        <span id="runtimeStatus">浏览器端推理已就绪</span>
-      </div>
-    </header>
-
-    <section class="privacy-banner">
-      <strong>本地计算</strong>
-      <span>模型在浏览器中运行。上传的图片不会发送到服务器，页面只读取本地文件。</span>
-    </section>
-
-    <nav class="page-nav" aria-label="项目页面">
-      <button class="page-tab active" data-page-target="enhance" type="button">图像增强</button>
-      <button class="page-tab" data-page-target="detect" type="button">目标检测</button>
-      <button class="page-tab" data-page-target="analysis" type="button">实验分析</button>
-      <button class="page-tab" data-page-target="video" type="button">视频处理</button>
-    </nav>
-
-    <section class="panel controls-panel" data-page="enhance">
-      <div class="panel-heading">
-        <div>
-          <p class="kicker">01 / ENHANCE</p>
-          <h2>图像增强</h2>
-        </div>
-        <span class="chip">Multinex + LAM</span>
-      </div>
-      <div class="control-grid">
-        <div class="drop-zone" id="dropZone">
-          <input id="fileInput" type="file" accept="image/*">
-          <div class="drop-icon">＋</div>
-          <div><strong>拖入低光照图片</strong><small>或点击选择图片</small></div>
-          <button class="button ghost" id="sampleButton" type="button">加载示例图</button>
-        </div>
-        <div class="sliders">
-          <label>低亮度阈值 τ<sub>l</sub><output id="tauLValue">0.15</output>
-            <input id="tauL" type="range" min="0" max="0.9" step="0.01" value="0.15">
-          </label>
-          <label>高亮度阈值 τ<sub>h</sub><output id="tauHValue">0.65</output>
-            <input id="tauH" type="range" min="0.05" max="1" step="0.01" value="0.65">
-          </label>
-          <label>局部光照平滑 σ <output id="sigmaValue">15 px</output>
-            <input id="sigma" type="range" min="0" max="60" step="1" value="15">
-          </label>
-          <div class="button-row">
-            <button class="button primary" id="enhanceButton" type="button">运行本地增强</button>
-            <button class="button" id="downloadButton" type="button" disabled>下载 LAM 结果</button>
-            <button class="button" id="resetButton" type="button">复位参数</button>
+  <header><div class="wrap mast">
+    <div class="brand"><svg viewBox="0 0 42 42" fill="none" aria-hidden="true">
+      <path fill="currentColor" d="M2 33 14 9h7L9 33zm13 0L27 9h7L22 33zm14 0 8-16 4 7-5 9z"/>
+    </svg>NightVision<span>-X</span></div>
+    <nav role="tablist" aria-label="工具"><i></i><button class="page-tab" role="tab" data-page-target="enhance"><svg aria-hidden="true" class="ico" viewBox="0 0 24 24"><path d="M11 3l2.2 6.6L20 12l-6.8 2.4L11 21l-2.3-6.6L2 12l6.7-2.4Z M20 2v5m-2.5-2.5h5"/></svg>图像增强</button><button class="page-tab" role="tab" data-page-target="detect"><svg aria-hidden="true" class="ico" viewBox="0 0 24 24"><path d="M3 9V5q0-2 2-2h4m6 0h4q2 0 2 2v4m0 6v4q0 2-2 2h-4m-6 0H5q-2 0-2-2v-4 M8 8h8v8H8z"/></svg>目标检测</button><button class="page-tab" role="tab" data-page-target="analysis"><svg aria-hidden="true" class="ico" viewBox="0 0 24 24"><path d="M4 20V10m5 10V4m6 16v-7m5 7V7"/></svg>实验分析</button><button class="page-tab" role="tab" data-page-target="video"><svg aria-hidden="true" class="ico" viewBox="0 0 24 24"><path d="M4 5h10a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2ZM16 10l6-4v12l-6-4"/></svg>视频处理</button></nav>
+    <div class="system"><span class="status-dot" id="statusDot"></span><span id="runtimeStatus" role="status">本地就绪</span>
+      <button type="button" class="button plain" id="help" aria-label="使用说明" title="使用说明"><svg aria-hidden="true" class="ico" viewBox="0 0 24 24"><path d="M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M9 9a3 3 0 1 1 5 2.3q-2 1-2 2.7m0 3v.2"/></svg></button></div>
+  </div></header>
+  <div class="waves" aria-hidden="true"><svg id="waves" viewBox="0 0 1440 230" preserveAspectRatio="none"></svg></div>
+  <main class="wrap">
+    <div data-page="enhance" class="workspace">
+      <div class="topline">
+        <div><h1>低光照增强</h1><span class="sub"><svg aria-hidden="true" class="ico" viewBox="0 0 24 24"><path d="M12 2l8 3v6q0 7-8 11Q4 18 4 11V5ZM8 12l3 3 5-6"/></svg>图像仅在本机处理</span></div>
+        <div class="tools">
+          <div class="samples"><button type="button" class="button" id="choose" aria-expanded="false" aria-controls="sampleList"><svg aria-hidden="true" class="ico" viewBox="0 0 24 24"><path d="M5 3h14q2 0 2 2v14q0 2-2 2H5q-2 0-2-2V5q0-2 2-2ZM3 17l5-5 4 4 4-6 5 6M7 8a1 1 0 1 0 2 0 1 1 0 0 0-2 0"/></svg>示例图<svg aria-hidden="true" class="ico" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></button>
+            <div id="sampleList" hidden>
+              <button id="sampleButton"><img src="night-road.jpg" alt="">夜间街道</button>
+              <button id="park"><img src="assets/example-lowlight.jpg" alt="">树下灯影</button>
+            </div>
           </div>
+          <input id="fileInput" type="file" accept="image/*" hidden>
+          <button type="button" class="button upload" id="upload" ><svg aria-hidden="true" class="ico" viewBox="0 0 24 24"><path d="M12 16V3m-5 5 5-5 5 5M4 14v4q0 3 3 3h10q3 0 3-3v-4"/></svg>打开图片</button>
         </div>
       </div>
-      <p class="file-note" id="fileNote">还没有选择图片。</p>
-      <p class="progress-note" id="progressNote">首次运行会在浏览器内加载 ONNX 模型。</p>
-    </section>
-
-    <section class="results-grid" data-page="enhance">
-      <article class="result-card featured"><div class="result-label">原图</div><canvas id="originalCanvas"></canvas></article>
-      <article class="result-card"><div class="result-label">Multinex</div><canvas id="enhancedCanvas"></canvas></article>
-      <article class="result-card"><div class="result-label">Multinex + LAM</div><canvas id="lamCanvas"></canvas></article>
-      <article class="result-card small"><div class="result-label">LAM 权重 α</div><canvas id="alphaCanvas"></canvas></article>
-      <article class="result-card small"><div class="result-label">局部亮度 L</div><canvas id="lightCanvas"></canvas></article>
-      <aside class="metrics-card" id="metricsCard">
-        <p class="kicker">RUNTIME</p>
-        <h3>推理信息</h3>
-        <dl>
-          <div><dt>图像尺寸</dt><dd id="metricSize">—</dd></div>
-          <div><dt>Multinex</dt><dd id="metricEnhance">—</dd></div>
-          <div><dt>LAM</dt><dd id="metricLam">—</dd></div>
-          <div><dt>平均 α</dt><dd id="metricAlpha">—</dd></div>
-          <div><dt>执行位置</dt><dd>本机浏览器</dd></div>
-        </dl>
-      </aside>
-    </section>
-
+      <div class="desk">
+        <section id="dropZone" class="panel viewer" aria-label="图像预览">
+          <div id="stage" data-mode="original">
+            <canvas id="originalCanvas" aria-label="原始图像"></canvas><canvas id="enhancedCanvas" aria-label="Multinex 增强"></canvas><canvas id="lamCanvas" aria-label="LAM 增强"></canvas><canvas id="alphaCanvas" aria-label="融合权重"></canvas><canvas id="lightCanvas" aria-label="局部亮度"></canvas>
+            <div class="tag before">原图</div><div class="tag after">LAM 增强</div>
+            <div id="split"><span><svg aria-hidden="true" class="ico" viewBox="0 0 24 24"><path d="M8 7l-5 5 5 5m8-10 5 5-5 5"/></svg></span></div>
+            <input type="range" id="compareRange" min="0" max="100" value="48" aria-label="原图占比">
+            <div class="scanner"></div>
+            <div class="drop-prompt"><svg aria-hidden="true" class="ico" viewBox="0 0 24 24"><path d="M12 16V3m-5 5 5-5 5 5M4 14v4q0 3 3 3h10q3 0 3-3v-4"/></svg>松开以打开图片</div>
+          </div>
+          <div class="viewbar"><div class="modes"><button data-view="compare" aria-pressed="false"><svg aria-hidden="true" class="ico" viewBox="0 0 24 24"><path d="M12 2v20M9 5H5q-2 0-2 2v10q0 2 2 2h4m6 0h4q2 0 2-2V7q0-2-2-2h-4"/></svg>对比</button><button data-view="original" aria-pressed="false">原图</button><button data-view="enhanced" aria-pressed="false">Multinex</button><button data-view="lam" aria-pressed="false">LAM</button><button data-view="alpha" aria-pressed="false">权重图</button><button data-view="light" aria-pressed="false">亮度图</button></div>
+          <button type="button" class="button plain" id="expand" title="放大预览" aria-label="放大预览"><svg aria-hidden="true" class="ico" viewBox="0 0 24 24"><path d="M3 10V3h7m4 0h7v7m0 4v7h-7m-4 0H3v-7"/></svg></button></div>
+        </section>
+        <aside class="panel inspector">
+          <div class="cap"><h2><svg aria-hidden="true" class="ico" viewBox="0 0 24 24"><path d="M3 6h4m4 0h10M3 12h11m4 0h3M3 18h6m4 0h8 M7 6a2 2 0 1 0 4 0 2 2 0 1 0-4 0M14 12a2 2 0 1 0 4 0 2 2 0 1 0-4 0M9 18a2 2 0 1 0 4 0 2 2 0 1 0-4 0"/></svg>参数调节</h2><button type="button" class="button plain" id="resetButton" ><svg aria-hidden="true" class="ico" viewBox="0 0 24 24"><path d="M3 4v6h6M3 10a9 9 0 1 1 2 8"/></svg>复位</button></div>
+          <div class="graph"><div>亮度分布<span><i></i>原图<i></i>LAM</span></div>
+            <canvas id="histogram" width="656" height="144" aria-label="原图与 LAM 结果的亮度直方图"></canvas>
+          </div>
+          <div class="sliders">
+            <label class="range"><span>低亮度阈值 <em>τₗ</em></span><output id="tauLValue"></output><input id="tauL" type="range" min="0" max="0.9" step="0.01" value="0.15"></label>
+            <label class="range"><span>高亮度阈值 <em>τₕ</em></span><output id="tauHValue"></output><input id="tauH" type="range" min="0.05" max="1" step="0.01" value="0.65"></label>
+            <label class="range"><span>光照平滑 <em>σ</em></span><output id="sigmaValue"></output><input id="sigma" type="range" min="0" max="60" step="1" value="15"></label>
+          </div>
+          <div class="run"><button type="button" class="button primary" id="enhanceButton" disabled><svg aria-hidden="true" class="ico" viewBox="0 0 24 24"><path d="M11 3l2.2 6.6L20 12l-6.8 2.4L11 21l-2.3-6.6L2 12l6.7-2.4Z M20 2v5m-2.5-2.5h5"/></svg><span>运行增强</span></button>
+          <button type="button" class="button save" id="downloadButton" disabled title="下载 LAM 结果" aria-label="下载 LAM 结果"><svg aria-hidden="true" class="ico" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v2q0 3 3 3h10q3 0 3-3v-2"/></svg></button></div>
+        </aside>
+      </div>
+      <div class="metabar">
+        <span id="fileNote"></span><span id="progressNote" role="status">正在打开示例图…</span>
+      </div>
+      <section class="panel metrics" id="metricsCard">
+        <h3><svg aria-hidden="true" class="ico" viewBox="0 0 24 24"><path d="M2 12h5l3-8 4 16 3-8h5"/></svg>推理信息</h3>
+        <dl><div><dt>推理尺寸</dt><dd id="metricSize">—</dd></div><div><dt>Multinex 耗时</dt><dd id="metricEnhance">—</dd></div>
+          <div><dt>LAM 耗时</dt><dd id="metricLam">—</dd></div><div><dt>平均权重 α</dt><dd id="metricAlpha">—</dd></div></dl>
+      </section>
+    </div>
     <section class="panel detect-panel" data-page="detect">
       <div class="panel-heading">
         <div>
@@ -106,11 +88,11 @@
         <label>置信度阈值 <output id="confValue">0.25</output>
           <input id="confidence" type="range" min="0.05" max="0.9" step="0.01" value="0.25">
         </label>
-        <button class="button primary" id="detectButton" type="button" disabled>检测原图、Multinex 与 LAM</button>
-        <button class="button" id="detectResetButton" type="button">复位参数</button>
+        <button class="button primary" id="detectButton" type="button" disabled><svg aria-hidden="true" class="ico" viewBox="0 0 24 24"><path d="M3 9V5q0-2 2-2h4m6 0h4q2 0 2 2v4m0 6v4q0 2-2 2h-4m-6 0H5q-2 0-2-2v-4 M8 8h8v8H8z"/></svg>检测原图、Multinex 与 LAM</button>
+        <button class="button" id="detectResetButton" type="button"><svg aria-hidden="true" class="ico" viewBox="0 0 24 24"><path d="M3 4v6h6M3 10a9 9 0 1 1 2 8"/></svg>复位参数</button>
       </div>
-      <p class="progress-note" id="detectNote">先运行图像增强，再开始检测。</p>
-      <div class="detect-results">
+      <p class="progress-note" id="detectNote" role="status">先运行图像增强，再开始检测。</p>
+      <button id="backPhoto" class="link">前往图像增强 →</button><div class="detect-results">
         <article class="result-card"><div class="result-label">原图检测</div><canvas id="detectOriginalCanvas"></canvas></article>
         <article class="result-card"><div class="result-label">Multinex 后检测</div><canvas id="detectEnhancedCanvas"></canvas></article>
         <article class="result-card"><div class="result-label">LAM 后检测</div><canvas id="detectLamCanvas"></canvas></article>
@@ -123,19 +105,20 @@
           <p class="kicker">03 / ANALYSIS</p>
           <h2>实验分析</h2>
         </div>
-        <span class="chip">win_v1 · 静态结果</span>
+        <span class="chip"><span id="version">win_v1</span> · 归档结果</span>
       </div>
       <div class="analysis-controls">
         <label>结果版本
           <select id="analysisTag"></select>
         </label>
-        <button class="button primary" id="analysisLoadButton" type="button">读取实验结果</button>
-        <button class="button" id="analysisDownloadButton" type="button">下载当前 JSON</button>
-        <button class="button" id="analysisResetButton" type="button">复位页面</button>
+        <button class="button primary" id="analysisLoadButton" type="button"><svg aria-hidden="true" class="ico" viewBox="0 0 24 24"><path d="M4 20V10m5 10V4m6 16v-7m5 7V7"/></svg>读取实验结果</button>
+        <button class="button" id="analysisDownloadButton" type="button"><svg aria-hidden="true" class="ico" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v2q0 3 3 3h10q3 0 3-3v-2"/></svg>下载当前 JSON</button>
+        <button class="button" id="analysisResetButton" type="button"><svg aria-hidden="true" class="ico" viewBox="0 0 24 24"><path d="M3 4v6h6M3 10a9 9 0 1 1 2 8"/></svg>复位页面</button>
       </div>
-      <p class="progress-note" id="analysisNote">正在读取 outputs/metrics.json 的静态副本。</p>
+      <p class="progress-note" id="analysisNote">正在读取实验记录…</p>
+      <div class="bars"><h3>LOL-v1 图像质量对比 <small>PSNR · dB ↑</small></h3><div id="psnrBars"></div></div>
       <div class="analysis-tables">
-        <div><h3>增强与消融（LOL-v1）</h3><div class="table-scroll"><table id="enhanceTable"><thead></thead><tbody></tbody></table></div></div>
+        <div><h3>增强与消融指标</h3><div class="table-scroll"><table id="enhanceTable"><thead></thead><tbody></tbody></table></div></div>
         <div><h3>下游检测（ExDark）</h3><div class="table-scroll"><table id="detectTable"><thead></thead><tbody></tbody></table></div></div>
       </div>
       <div class="analysis-figures" id="analysisFigures"></div>
@@ -149,18 +132,23 @@
         </div>
         <span class="chip">本机处理 · WebM 导出</span>
       </div>
-      <p class="video-note">视频帧独立执行 Multinex + LAM。浏览器最多处理前 300 帧，长边缩到 640 像素。视频内容不会上传。</p>
+      <p class="video-note">每秒采样 25 帧，最多处理前 12 秒。长边上限 640 像素，导出无声对比视频。</p>
+      <label id="videoDrop" for="videoInput">
+        <svg class="ico" viewBox="0 0 24 24"><path d="M12 16V3m-5 5 5-5 5 5M4 14v4q0 3 3 3h10q3 0 3-3v-4"/></svg>
+        <strong>拖入短视频，或点击选择</strong>
+        <span>使用当前增强参数，文件仅在本机处理</span>
+      </label>
       <div class="video-controls">
         <label class="video-file-picker">选择短视频
           <input id="videoInput" type="file" accept="video/*">
         </label>
         <label class="check-control"><input id="videoWithMx" type="checkbox"> 输出原视频、Multinex、LAM 三列</label>
-        <button class="button primary" id="videoRunButton" type="button" disabled>逐帧增强</button>
-        <button class="button" id="videoDownloadButton" type="button" disabled>下载 WebM</button>
-        <button class="button" id="videoResetButton" type="button">复位页面</button>
+        <button class="button primary" id="videoRunButton" type="button" disabled><svg aria-hidden="true" class="ico" viewBox="0 0 24 24"><path d="M11 3l2.2 6.6L20 12l-6.8 2.4L11 21l-2.3-6.6L2 12l6.7-2.4Z M20 2v5m-2.5-2.5h5"/></svg>逐帧增强</button>
+        <button class="button" id="videoDownloadButton" type="button" disabled><svg aria-hidden="true" class="ico" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v2q0 3 3 3h10q3 0 3-3v-2"/></svg>下载 WebM</button>
+        <button class="button" id="videoResetButton" type="button"><svg aria-hidden="true" class="ico" viewBox="0 0 24 24"><path d="M3 4v6h6M3 10a9 9 0 1 1 2 8"/></svg>复位页面</button>
       </div>
-      <p class="file-note" id="videoNote">还没有选择视频。</p>
-      <p class="progress-note" id="videoProgressNote">选择短视频后开始处理。</p>
+      <p class="file-note" id="videoNote"></p>
+      <p class="progress-note" id="videoProgressNote" role="status"></p>
       <div class="video-stage">
         <video id="videoSource" controls muted playsinline></video>
         <canvas id="videoCanvas"></canvas>
@@ -168,19 +156,18 @@
       </div>
     </section>
 
-    <section class="panel explain-panel" data-page="enhance">
-      <p class="kicker">METHOD / LOCAL</p>
-      <h2>方法说明</h2>
-      <div class="method-columns">
-        <div><h3>Multinex</h3><p>浏览器加载预训练 ONNX 网络。网络只做前向推理，不上传图片，也不需要魔塔创空间的 Python 进程。</p></div>
-        <div><h3>LAM</h3><p>用 BT.601 亮度和高斯平滑估计局部光照。暗区提高增强结果的比例，亮区保留原图细节。</p></div>
-        <div><h3>YOLO26n</h3><p>检测模型同样以 ONNX 形式在浏览器中执行。结果经过 ExDark 12 类映射后绘制在本地画布上。</p></div>
-      </div>
-    </section>
-
-    <footer><span>NightVision-X · 课程项目</span><span>静态网页 + ONNX Runtime WebAssembly</span></footer>
+    
+    <footer><span><svg aria-hidden="true" class="ico" viewBox="0 0 24 24"><path d="M5 5h14v14H5ZM9 9h6v6H9ZM9 2v3m6-3v3M9 19v3m6-3v3M2 9h3m-3 6h3m14-6h3m-3 6h3"/></svg>ONNX Runtime · WebAssembly</span><span>NightVision-X &nbsp; / &nbsp; 计算机视觉课程项目</span></footer>
   </main>
+  <dialog id="guide"><div class="cap"><h2>使用说明</h2><button type="button" class="button plain" id="dismiss" aria-label="关闭"><svg aria-hidden="true" class="ico" viewBox="0 0 24 24"><path d="M6 6l12 12M6 18 18 6"/></svg></button></div>
+    <h3>01　打开图片</h3><p>选择示例或拖入本地照片。模型在浏览器中运行，首次使用需要加载模型文件，图片和视频留在本机。</p>
+    <h3>02　调整增强效果</h3><p>拖动分隔线比较原图和 LAM。暗部偏向 Multinex，亮部保留原图。提高低亮度阈值会扩大充分增强的区域。平滑值控制判断亮度时参考的邻域大小。</p>
+    <h3>03　查看与导出</h3><p>底部切换权重和亮度视图。下载按钮保存当前 LAM 结果。目标检测会同时比较三种图像。视频使用同一组参数，导出无声 WebM。</p>
+    <small>示例图来自 ExDark · 2015_03079 / 2015_00579</small>
+  </dialog>
+  <dialog id="zoom"><form method="dialog"><button class="plain" aria-label="关闭"><svg aria-hidden="true" class="ico" viewBox="0 0 24 24"><path d="M6 6l12 12M6 18 18 6"/></svg></button></form><img alt="放大查看结果"></dialog>
   <script src="vendor/ort/ort.min.js"></script>
-  <script src="app.js"></script>
+  <script src="app.js?v=studio1"></script>
+  <script src="studio.js?v=studio1"></script>
 </body>
 </html>
